@@ -51,6 +51,16 @@ targets:
       base:
         TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).RelayLabTests
+  RelayProbeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [ProbeTests]
+    dependencies:
+      - target: RelayProbe
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).RelayProbeTests
 schemes:
   RelayLab:
     build:
@@ -69,3 +79,6 @@ schemes:
     run:
       config: Release
       debugEnabled: false
+    test:
+      config: Debug
+      targets: [RelayProbeTests]
