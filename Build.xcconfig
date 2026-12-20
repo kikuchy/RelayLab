@@ -1,0 +1,2 @@
+BUNDLE_PREFIX = org.example
+#include? "Local.xcconfig"

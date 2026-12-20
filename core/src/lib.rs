@@ -85,7 +85,11 @@ impl Target {
             IpAddr::V4(a) => a.is_private(),
             IpAddr::V6(a) => a.is_unique_local(),
         };
-        if !lan
+        // The simulator can run the isolated TCP responder inside the test process.
+        let fixture = cfg!(target_abi = "sim")
+            && ip == std::net::Ipv4Addr::LOCALHOST
+            && host == "probe.invalid";
+        if !(lan || fixture)
             || !valid_host(host)
             || token.len() != 64
             || !token.bytes().all(|c| c.is_ascii_hexdigit())

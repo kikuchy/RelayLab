@@ -1,0 +1,71 @@
+name: RelayLab
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  minimumXcodeGenVersion: "2.46.0"
+configFiles:
+  Debug: Build.xcconfig
+  Release: Build.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: 1
+    CODE_SIGN_STYLE: Automatic
+    INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+    INFOPLIST_KEY_NSLocalNetworkUsageDescription: 許可したMacの試験サービスへの接続を測定します。
+targets:
+  RelayLab:
+    type: application
+    platform: iOS
+    sources: [RelayLab]
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).RelayLab
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]": RelayLab/RelayLab.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: RelayLab/Bridge.h
+        "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(SRCROOT)/core/target/aarch64-apple-ios/release
+        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": $(SRCROOT)/core/target/aarch64-apple-ios-sim/release
+        OTHER_LDFLAGS: $(inherited) -lrelaycore
+    dependencies:
+      - sdk: Security.framework
+      - sdk: NetworkExtension.framework
+  RelayProbe:
+    type: application
+    platform: iOS
+    sources: [Probe]
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).RelayProbe
+  RelayLabTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: RelayLab
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).RelayLabTests
+schemes:
+  RelayLab:
+    build:
+      targets:
+        RelayLab: all
+    run:
+      config: Release
+      debugEnabled: false
+    test:
+      config: Debug
+      targets: [RelayLabTests]
+  RelayProbe:
+    build:
+      targets:
+        RelayProbe: all
+    run:
+      config: Release
+      debugEnabled: false
