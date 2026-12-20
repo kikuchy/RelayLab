@@ -1,0 +1,15 @@
+.DS_Store
+*.xcodeproj/
+DerivedData/
+.build/
+target/
+Local.xcconfig
+*.xcuserstate
+*.mobileprovision
+*.p12
+*.pem
+*.key
+*.cer
+*.jsonl
+.venv/
+__pycache__/
