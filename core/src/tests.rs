@@ -116,12 +116,19 @@ struct Lab {
 
 impl Lab {
     async fn new(raw: bool) -> Result<Self> {
+        Self::with_origin(raw, None).await
+    }
+
+    async fn with_origin(raw: bool, port: Option<u16>) -> Result<Self> {
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let origin = TcpListener::bind("127.0.0.1:0").await?;
         let address = listener.local_addr()?;
         let events = Events::default();
         let mut target = Target::new(HOST, "192.168.1.2", TOKEN, events.clone())?;
         target.address = origin.local_addr()?;
+        if let Some(port) = port {
+            target.address.set_port(port);
+        }
         let (tls, public) = identity(raw)?;
         let server = tokio::spawn(serve(listener, tls, Arc::new(target)));
         let builder = ClientConfig::builder_with_provider(provider())
@@ -263,4 +270,61 @@ async fn rejects_incorrect_tls_name_and_key() -> Result<()> {
         assert!(result.is_err());
     }
     Ok(())
+}
+
+#[tokio::test]
+#[ignore = "run through tools/test_origin.py with its ephemeral HTTPS service"]
+async fn https_origin() -> Result<()> {
+    let port = std::env::var("TEST_PORT")?.parse()?;
+    let cert = std::fs::read(std::env::var("TEST_CERT")?)?;
+    timeout(SETUP, async {
+        for raw in [false, true] {
+            let trial = std::env::var(if raw { "TRIAL_RPK" } else { "TRIAL" })?;
+            let lab = Lab::with_origin(raw, Some(port)).await?;
+            let (res, send) = lab.open(request(AUTH, TOKEN)).await?;
+            assert_eq!(res.status(), 200);
+            let (client, tunnel) = tokio::io::duplex(16384);
+            tokio::spawn(async move {
+                let stats = Transfer {
+                    events: Events::default(),
+                    id: 0,
+                    up: 0.into(),
+                    down: 0.into(),
+                    code: "client",
+                };
+                forward(tunnel, res.into_body(), send, &stats, IDLE).await
+            });
+            let mut roots = rustls::RootCertStore::empty();
+            roots.add(cert.clone().into())?;
+            let tls = ClientConfig::builder_with_provider(provider())
+                .with_safe_default_protocol_versions()?
+                .with_root_certificates(roots)
+                .with_no_client_auth();
+            let mut inner = TlsConnector::from(Arc::new(tls))
+                .connect(HOST.try_into()?, client)
+                .await?;
+            inner
+                .write_all(
+                    format!(
+                        "GET /probe/{trial} HTTP/1.1\r\nHost: {AUTH}\r\nConnection: close\r\n\r\n"
+                    )
+                    .as_bytes(),
+                )
+                .await?;
+            let mut answer = String::new();
+            inner.read_to_string(&mut answer).await?;
+            let (status, body) = answer.split_once("\r\n\r\n").ok_or("bad HTTP")?;
+            assert!(status.starts_with("HTTP/1.1 200 "));
+            let data: Value = serde_json::from_str(body)?;
+            assert_eq!(data["trial"], trial);
+            assert_eq!(data["receipt"].as_str().unwrap().len(), 36);
+            assert!(
+                !json!(*lab.events.lock().unwrap())
+                    .to_string()
+                    .contains(&trial)
+            );
+        }
+        Result::Ok(())
+    })
+    .await?
 }

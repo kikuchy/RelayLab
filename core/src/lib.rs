@@ -285,13 +285,13 @@ impl Drop for Transfer {
 }
 
 async fn forward(
-    mut tcp: TcpStream,
+    tcp: impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
     mut recv: RecvStream,
     mut send: SendStream<Bytes>,
     stats: &Transfer,
     idle: Duration,
 ) -> Result<()> {
-    let (mut read, mut write) = tcp.split();
+    let (mut read, mut write) = tokio::io::split(tcp);
     let (tick, mut activity) = watch::channel(Instant::now());
     let upstream = async {
         while let Some(frame) = recv.data().await {
