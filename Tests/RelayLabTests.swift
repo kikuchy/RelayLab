@@ -1,7 +1,11 @@
 import XCTest
 import Network
+#if E1_ONLY
+@testable import RelayLabE1
+#else
 import NetworkExtension
 @testable import RelayLab
+#endif
 
 final class RelayLabTests: XCTestCase {
     override func tearDown() {
@@ -11,11 +15,12 @@ final class RelayLabTests: XCTestCase {
 
     func testInvalidInputNeverStarts() {
         for host in ["", "*.example", "a.example/other", "ok.example\0.invalid", "127.0.0.1"] {
-            XCTAssertThrowsError(try Loopback.start(host: host, ip: "10.0.0.2", raw: true))
+            XCTAssertThrowsError(try Loopback.start(host: host, ip: "10.0.0.2", raw: false))
             XCTAssertFalse(rl_running())
         }
     }
 
+    #if !E1_ONLY
     func testExactScopeAndRestart() throws {
         let manager = NERelayManager()
         let first = try Loopback.start(host: "Probe.Example", ip: "10.0.0.2", raw: true)
@@ -34,6 +39,7 @@ final class RelayLabTests: XCTestCase {
         manager.matchDomains = ["example"]
         XCTAssertFalse(second.matches(manager))
     }
+    #endif
 
     func testAppleExplicitRelayRejectsWrongPort() async throws {
         let relay = try Loopback.start(host: "probe.invalid", ip: "10.0.0.2", raw: false)
@@ -81,7 +87,41 @@ final class RelayLabTests: XCTestCase {
     }
 }
 
-#if targetEnvironment(simulator)
+#if targetEnvironment(simulator) && E1_ONLY
+extension RelayLabTests {
+    func testMacCertificateIsBoundToItsHost() async throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "e1-origin", withExtension: "der"))
+        let der = try Data(contentsOf: url)
+        let leaf = try XCTUnwrap(SecCertificateCreateWithData(nil, der as CFData))
+        var serverTrust: SecTrust?
+        XCTAssertEqual(SecTrustCreateWithCertificates(leaf, SecPolicyCreateBasicX509(), &serverTrust), errSecSuccess)
+        let trust = try XCTUnwrap(serverTrust)
+        XCTAssertTrue(Loopback.verify(trust, host: Loopback.macHost, certificate: der))
+        XCTAssertFalse(Loopback.verify(trust, host: "wrong.invalid", certificate: der))
+    }
+
+    @MainActor
+    func testPersonalHTTPSAgainstMac() async throws {
+        let lab = Lab()
+        lab.ip = "127.0.0.1"
+        await lab.perform(.start)
+        XCTAssertNotNil(lab.relay)
+        let index = Loopback.events().count
+        await lab.perform(.probe)
+        await lab.perform(.stop)
+        let events = Loopback.events().dropFirst(index)
+        let report = try XCTUnwrap(JSONSerialization.jsonObject(with: lab.report.data) as? [String: Any])
+        let actions = try XCTUnwrap(report["actions"] as? [[String: Any]])
+        XCTAssertEqual(report["app"] as? String, "RelayLabE1")
+        XCTAssertTrue(actions.contains { $0["stage"] as? String == "explicit" && $0["code"] as? String == "match" },
+                      "actions \(actions.compactMap { $0["code"] }), relay \(events)")
+        XCTAssertTrue(events.contains { $0["stage"] as? String == "connect" && $0["code"] as? String == "200" })
+        XCTAssertTrue(events.contains { $0["stage"] as? String == "transfer" &&
+            ($0["up"] as? Int ?? 0) > 0 && ($0["down"] as? Int ?? 0) > 0 })
+        XCTAssertFalse(rl_running())
+    }
+}
+#elseif targetEnvironment(simulator)
 extension RelayLabTests {
     func testNativeRelayTransfersNonce() throws {
         let serverParams = NWParameters.tcp
@@ -127,6 +167,7 @@ extension RelayLabTests {
 }
 #endif
 
+#if !E1_ONLY
 private final class TestManager: NERelayManager, @unchecked Sendable {
     var saved: NERelayManager?
     var failLoad = false
@@ -178,3 +219,4 @@ extension RelayLabTests {
         XCTAssertFalse(report.contains(lab.ip))
     }
 }
+#endif

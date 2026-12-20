@@ -1,6 +1,8 @@
 import Foundation
 import Network
+#if !E1_ONLY
 import NetworkExtension
+#endif
 import Security
 
 enum LabError: String, Error {
@@ -54,6 +56,7 @@ struct Loopback {
         return (try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
     }
 
+    #if !E1_ONLY
     func configure(_ manager: NERelayManager) throws {
         guard raw, rl_running(), !host.isEmpty, !identity.isEmpty else { throw LabError.notRunning }
         let hop = NERelay()
@@ -74,23 +77,33 @@ struct Loopback {
         return hop.http2RelayURL == Self.endpoint && hop.http3RelayURL == nil
             && hop.rawPublicKeys == [identity] && hop.additionalHTTPHeaderFields == headers
     }
+    #endif
 
-    func tlsOptions() -> NWProtocolTLS.Options {
+    static func verify(_ trust: SecTrust, host: String, certificate: Data) -> Bool {
+        guard let anchor = SecCertificateCreateWithData(nil, certificate as CFData),
+              SecTrustSetPolicies(trust, SecPolicyCreateSSL(true, host as CFString)) == errSecSuccess,
+              SecTrustSetAnchorCertificates(trust, [anchor] as CFArray) == errSecSuccess,
+              SecTrustSetAnchorCertificatesOnly(trust, true) == errSecSuccess,
+              SecTrustEvaluateWithError(trust, nil),
+              let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
+              let leaf = chain.first else { return false }
+        return SecCertificateCopyData(leaf) as Data == certificate
+    }
+
+    static func pinnedTLS(host: String, certificate: Data) -> NWProtocolTLS.Options {
         let tls = NWProtocolTLS.Options()
         let options = tls.securityProtocolOptions
         sec_protocol_options_set_min_tls_protocol_version(options, .TLSv13)
-        sec_protocol_options_add_tls_application_protocol(options, "h2")
         sec_protocol_options_set_verify_block(options, { _, serverTrust, complete in
             let trust = sec_trust_copy_ref(serverTrust).takeRetainedValue()
-            guard let anchor = SecCertificateCreateWithData(nil, identity as CFData),
-                  SecTrustSetPolicies(trust, SecPolicyCreateSSL(true, "127.0.0.1" as CFString)) == errSecSuccess,
-                  SecTrustSetAnchorCertificates(trust, [anchor] as CFArray) == errSecSuccess,
-                  SecTrustSetAnchorCertificatesOnly(trust, true) == errSecSuccess,
-                  SecTrustEvaluateWithError(trust, nil),
-                  let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
-                  let leaf = chain.first else { complete(false); return }
-            complete(SecCertificateCopyData(leaf) as Data == identity)
+            complete(verify(trust, host: host, certificate: certificate))
         }, .global())
+        return tls
+    }
+
+    func tlsOptions() -> NWProtocolTLS.Options {
+        let tls = Self.pinnedTLS(host: "127.0.0.1", certificate: identity)
+        sec_protocol_options_add_tls_application_protocol(tls.securityProtocolOptions, "h2")
         return tls
     }
 
@@ -111,13 +124,21 @@ struct Loopback {
         return URLSession(configuration: config)
     }
 
-    func explicitTest(trial: String) async throws -> String {
+    private func responseData(trial: String) async throws -> Data {
+        #if E1_ONLY
+        if host == Self.macHost { return try await macResponse(trial: trial) }
+        #endif
         let session = try explicitSession()
         defer { session.invalidateAndCancel() }
         guard let url = URL(string: "https://\(host):8443/probe/\(trial)") else { throw LabError.invalidInput }
         let (data, response) = try await session.data(from: url)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, response.url == url,
-              let result = try? JSONDecoder().decode([String: String].self, from: data),
+        guard (response as? HTTPURLResponse)?.statusCode == 200, response.url == url else { throw LabError.mismatch }
+        return data
+    }
+
+    func explicitTest(trial: String) async throws -> String {
+        let data = try await responseData(trial: trial)
+        guard let result = try? JSONDecoder().decode([String: String].self, from: data),
               result["trial"] == trial, let receipt = result["receipt"], UUID(uuidString: receipt) != nil
         else { throw LabError.mismatch }
         return receipt

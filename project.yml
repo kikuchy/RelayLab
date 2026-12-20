@@ -17,23 +17,41 @@ settings:
     INFOPLIST_KEY_UILaunchScreen_Generation: YES
     INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
     INFOPLIST_KEY_NSLocalNetworkUsageDescription: 許可したMacの試験サービスへの接続を測定します。
-targets:
-  RelayLab:
+targetTemplates:
+  RelayApp:
     type: application
     platform: iOS
-    sources: [RelayLab]
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
-        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).RelayLab
-        "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]": RelayLab/RelayLab.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: RelayLab/Bridge.h
         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(SRCROOT)/core/target/aarch64-apple-ios/release
         "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": $(SRCROOT)/core/target/aarch64-apple-ios-sim/release
         OTHER_LDFLAGS: $(inherited) -lrelaycore
     dependencies:
       - sdk: Security.framework
+targets:
+  RelayLab:
+    templates: [RelayApp]
+    sources: [RelayLab]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).RelayLab
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]": RelayLab/RelayLab.entitlements
+    dependencies:
       - sdk: NetworkExtension.framework
+  RelayLabE1:
+    templates: [RelayApp]
+    sources:
+      - path: RelayLab
+        excludes: ["*.entitlements"]
+      - path: Personal
+      - path: .build/e1/e1-origin.der
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).RelayLabE1
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) E1_ONLY
   RelayProbe:
     type: application
     platform: iOS
@@ -52,6 +70,17 @@ targets:
       base:
         TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).RelayLabTests
+  RelayLabE1Tests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: RelayLabE1
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).RelayLabE1Tests
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) E1_ONLY
   RelayProbeTests:
     type: bundle.unit-test
     platform: iOS
@@ -63,6 +92,16 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).RelayProbeTests
 schemes:
+  RelayLabE1:
+    build:
+      targets:
+        RelayLabE1: all
+    run:
+      config: Release
+      debugEnabled: false
+    test:
+      config: Debug
+      targets: [RelayLabE1Tests]
   RelayLab:
     build:
       targets:

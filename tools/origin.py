@@ -6,6 +6,7 @@ import json
 import logging
 import re
 import ssl
+import sys
 import time
 import uuid
 
@@ -68,6 +69,7 @@ async def main():
     parser.add_argument("--key", required=True)
     args = parser.parse_args()
     async with server(args.bind, 8443, args.cert, args.key) as service:
+        print(f"{args.bind} の TCP 8443 で待受中。Ctrl+C で終了します。", file=sys.stderr)
         await service.serve_forever()
 
 

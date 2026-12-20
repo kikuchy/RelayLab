@@ -1,5 +1,7 @@
 import SwiftUI
+#if !E1_ONLY
 import NetworkExtension
+#endif
 import UniformTypeIdentifiers
 
 struct LabReport: Transferable {
@@ -12,20 +14,25 @@ struct LabReport: Transferable {
 
 @MainActor
 final class Lab: ObservableObject {
+    #if E1_ONLY
+    @Published var host = Loopback.macHost
+    let raw = false
+    #else
     @Published var host = ""
-    @Published var ip = ""
     @Published var raw = false
-    @Published var relay: Loopback?
     @Published var status = "未読込"
-    @Published var result = "未試行"
-    @Published var busy = false
-    @Published var recent: [String] = []
-    private var history: [[String: Any]] = []
     private let manager: NERelayManager
 
     init(manager: NERelayManager = .shared()) {
         self.manager = manager
     }
+    #endif
+    @Published var ip = ""
+    @Published var relay: Loopback?
+    @Published var result = "未試行"
+    @Published var busy = false
+    @Published var recent: [String] = []
+    private var history: [[String: Any]] = []
 
     func record(_ stage: String, _ code: String, trial: String = "", receipt: String = "") {
         var usage = rusage()
@@ -40,13 +47,15 @@ final class Lab: ObservableObject {
     private func invalidateListener() {
         rl_stop()
         relay = nil
+        #if !E1_ONLY
         if manager.isEnabled { status = "有効・待受なし。無効化してください。" }
+        #endif
     }
 
     func refresh() {
         if relay != nil && !rl_running() {
             invalidateListener()
-            result = "待受が終了しました。設定を無効化してください。"
+            result = "待受が終了しました。"
         }
         recent = Loopback.events().suffix(7).reversed().map { event in
             let label = "\(event["stage"] ?? "")  \(event["code"] ?? "")"
@@ -58,12 +67,18 @@ final class Lab: ObservableObject {
     }
 
     var report: LabReport {
-        let object: [String: Any] = ["schema": 1, "app": "RelayLab", "os": UIDevice.current.systemVersion,
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "RelayLab"
+        let object: [String: Any] = ["schema": 1, "app": name, "os": UIDevice.current.systemVersion,
                                     "actions": history, "relay": Loopback.events()]
         return LabReport(data: (try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted,.sortedKeys])) ?? Data())
     }
 
-    enum Action: String { case load, save, disable, remove, start, stop, probe }
+    enum Action: String {
+        case start, stop, probe
+        #if !E1_ONLY
+        case load, save, disable, remove
+        #endif
+    }
 
     func perform(_ action: Action) async {
         guard !busy else { return }
@@ -74,7 +89,9 @@ final class Lab: ObservableObject {
             switch action {
             case .start:
                 relay = try Loopback.start(host: host, ip: ip, raw: raw)
+                #if !E1_ONLY
                 if manager.isEnabled { status = "有効・鍵が変わりました。再保存が必要です。" }
+                #endif
                 result = "待受を開始しました"
             case .stop:
                 invalidateListener()
@@ -86,6 +103,7 @@ final class Lab: ObservableObject {
                 result = "応答一致 · \(receipt.prefix(8))。転送記録も確認してください。"
                 record("explicit", "match", trial: trial, receipt: receipt)
                 return
+            #if !E1_ONLY
             default:
                 status = "確認中"
                 try await manager.loadFromPreferences()
@@ -121,10 +139,13 @@ final class Lab: ObservableObject {
                         Task { @MainActor in self?.record("appleClient", codes?.joined(separator: ",") ?? "unavailable") }
                     }
                 }
+            #endif
             }
             record(action.rawValue, "ok")
         } catch {
+            #if !E1_ONLY
             if [.load,.save,.remove,.disable].contains(action) { status = "未確認。再読込してください。" }
+            #endif
             let code = (error as? LabError)?.rawValue ?? String((error as NSError).code)
             switch error as? LabError {
             case .invalidInput: result = "試験用FQDNとMacのプライベートIPを確認してください。"
