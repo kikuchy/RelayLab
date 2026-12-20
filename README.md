@@ -10,17 +10,16 @@ Apple Silicon、Xcode 27.2、iOS 27.0 Simulator、XcodeGen 2.46.0、XcodeBuildMC
 
 ```sh
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim
-python3 -m venv .venv
-. .venv/bin/activate
-python3 -m pip install -r tools/requirements.txt
 ./scripts/check.sh
 ```
+
+`check.sh` は初回に `python3`（3.10以降）でプロジェクト専用の `.venv` を作り、`tools/requirements.txt` の依存パッケージをインストールします。初回のダウンロードにはネットワーク接続が必要です。次回から同じ環境を自動で使うため、手動での有効化は不要です。
 
 既定のシミュレータは iPhone 17。別の機種を使う場合は `SIMULATOR="iPhone 18 Pro" ./scripts/check.sh` とします。初回起動でタイムアウトしたときは起動完了後に再実行します。テストは127.0.0.1の18443番と8443番を使用するため、試験サービスと両アプリを停止してから実行してください。
 
 `./scripts/generate.sh` だけでもRustの静的ライブラリと RelayLab.xcodeproj、共有schemeを再生成できます。Rustやファイル構成を変更した後は再生成してください。プロジェクトと秘密情報はGit管理外です。署名なしの実機向け出力は `.build/Xcode/Build/Products/Release-iphoneos/` にあり、そのままではインストールできません。
 
-LinuxではRust、Python、OpenSSLを用意し、上のPython環境作成以降を実行します。GitHub Actionsも同じコマンドで通信コアと試験サービスを検証します。単体テストで ignored と表示される https_origin は、直後にPythonが一時証明書とサービスを準備して実行します。
+LinuxではRust、Python 3.10以降（venvを含む）、OpenSSLを用意し、`./scripts/check.sh` を実行します。GitHub Actionsも同じコマンドで通信コアと試験サービスを検証します。単体テストで ignored と表示される https_origin は、直後にPythonが一時証明書とサービスを準備して実行します。
 
 ## 実装と判定
 

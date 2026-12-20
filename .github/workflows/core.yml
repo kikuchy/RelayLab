@@ -12,8 +12,4 @@ jobs:
           persist-credentials: false
       - run: rustup default 1.93.1
       - run: rustup component add rustfmt clippy
-      - run: |
-          python3 -m venv .venv
-          . .venv/bin/activate
-          python3 -m pip install -r tools/requirements.txt
-          ./scripts/check.sh
+      - run: ./scripts/check.sh

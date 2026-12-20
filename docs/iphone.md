@@ -17,8 +17,7 @@
 同じ管理下のWi-Fiに接続します。試験専用のFQDNと、その名前に有効でiPhoneが既に信頼するサーバー証明書（中間証明書を含むPEM）と秘密鍵を用意します。自己署名の試験用ルートは端末に追加しません。通常経路でMacに解決しない専用名を使えると、直接通信と区別しやすくなります。DNSや外部公開ポートの変更は不要です。
 
 ```sh
-. .venv/bin/activate
-python3 tools/origin.py --bind 192.168.1.20 --cert /path/to/fullchain.pem --key /path/to/key.pem | tee /tmp/relaylab-origin.jsonl
+.venv/bin/python tools/origin.py --bind 192.168.1.20 --cert /path/to/fullchain.pem --key /path/to/key.pem | tee /tmp/relaylab-origin.jsonl
 ```
 
 IPはMacの実際のLANアドレスに置き換えます。試験中だけそのIPのTCP 8443を使用します。iOSがローカルネットワークの利用を確認したら、許可された環境でのみ許可します。
