@@ -328,3 +328,25 @@ async fn https_origin() -> Result<()> {
     })
     .await?
 }
+
+#[tokio::test]
+async fn records_alpn_mismatch_separately_from_certificate_failure() -> Result<()> {
+    let lab = Lab::new(false).await?;
+    let mut config = lab.tls.config().as_ref().clone();
+    config.alpn_protocols = vec![b"http/1.1".to_vec()];
+    let result = TlsConnector::from(Arc::new(config))
+        .connect(
+            "127.0.0.1".try_into()?,
+            TcpStream::connect(lab.address).await?,
+        )
+        .await;
+    assert!(result.is_err());
+    assert!(
+        lab.events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|v| v["stage"] == "alpn" && v["code"] == "error")
+    );
+    Ok(())
+}

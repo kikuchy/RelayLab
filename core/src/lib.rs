@@ -181,7 +181,13 @@ async fn session(id: u64, tcp: TcpStream, tls: TlsAcceptor, target: Arc<Target>)
     let record = |stage, code| log(&target.events, id, stage, code, 0, 0);
     let socket = match timeout(SETUP, tls.accept(tcp)).await {
         Ok(Ok(socket)) => socket,
-        Ok(Err(e)) if e.to_string().contains("NoApplicationProtocol") => {
+        Ok(Err(e))
+            if matches!(
+                e.get_ref()
+                    .and_then(|cause| cause.downcast_ref::<rustls::Error>()),
+                Some(rustls::Error::NoApplicationProtocol)
+            ) =>
+        {
             return record("alpn", "error");
         }
         Ok(Err(_)) => return record("tls", "error"),
