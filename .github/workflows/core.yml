@@ -1,0 +1,19 @@
+name: Relay core
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup default 1.93.1
+      - run: rustup component add rustfmt clippy
+      - run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          python3 -m pip install -r tools/requirements.txt
+          ./scripts/check.sh
