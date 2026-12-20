@@ -14,6 +14,8 @@ Xcode 27.2（27B52）の iPhoneOS 27.2 SDK で確認。対象は iOS 17.0 以降
 
 ## 署名と配布
 
+[Personal Team用のRelayLabE1](personal-team.md)では、E1の通信に `NWParameters.PrivacyContext` と `ProxyConfiguration` を使う。`probe.invalid` のHTTPS試験では `NWConnection` でMacの公開証明書とホスト名を検証する。Debug、ReleaseともにNetwork Extensionsの権限指定とフレームワークへの依存を外した。Personal Teamによる実機署名は未確認。
+
 [Network Extensions](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.networking.networkextension) の relay を本体だけで要求する。Apple の値の説明には Developer ID への言及もあり、iOS での付与可否はプロファイルと実効権限で確認する。Developer の Identifiers で明示的な App ID と Network Extensions を確認し、開発用と App Store Connect 配布用を別に検査する。手元の既存プロファイルに RelayLab 用と relay 付与済みのものはなかった。登録・署名は未実施。
 
 各署名済み .app（開発用、配布用に書き出した審査提出前のもの）で、次をローカル実行する。プロファイルは共有しない。

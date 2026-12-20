@@ -2,7 +2,9 @@
 
 iPhone内のHTTP/2リレーを、プロキシを指定しない別アプリから利用できるかを調べる実験です。既存VPNを変更しません。初回はMacの試験サービスにだけ転送します。Tailscale、HTTP/3、UDP、常駐機能は含みません。
 
-[実機での操作と復旧](docs/iphone.md) ・ [APIと署名・配布条件](docs/feasibility.md)
+[Personal TeamでE1を試す](docs/personal-team.md) ・ [通常版の実機実験と復旧](docs/iphone.md) ・ [APIと署名・配布条件](docs/feasibility.md)
+
+Apple Developer Programの登録待ちの間は、Xcodeで **RelayLabE1** だけを選びます。アプリ内のHTTPS通信を端末内リレー経由でMacへ送ります。Network Extensionsの権限は使いません。
 
 ## Macでのビルド
 
@@ -15,7 +17,7 @@ rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 
 `check.sh` は初回に `python3`（3.10以降）でプロジェクト専用の `.venv` を作り、`tools/requirements.txt` の依存パッケージをインストールします。初回のダウンロードにはネットワーク接続が必要です。次回から同じ環境を自動で使うため、手動での有効化は不要です。
 
-既定のシミュレータは iPhone 17。別の機種を使う場合は `SIMULATOR="iPhone 18 Pro" ./scripts/check.sh` とします。初回起動でタイムアウトしたときは起動完了後に再実行します。テストは127.0.0.1の18443番と8443番を使用するため、試験サービスと両アプリを停止してから実行してください。
+既定のシミュレータは iPhone 17。別の機種を使う場合は `SIMULATOR="iPhone 18 Pro" ./scripts/check.sh` とします。初回起動でタイムアウトしたときは起動完了後に再実行します。テストは127.0.0.1の18443番と8443番を使用するため、試験サービスとアプリを停止してから実行してください。RelayLabE1のシミュレータ試験では、MacのHTTPSサービスも自動で起動・停止します。
 
 `./scripts/generate.sh` だけでもRustの静的ライブラリと RelayLab.xcodeproj、共有schemeを再生成できます。Rustやファイル構成を変更した後は再生成してください。プロジェクトと秘密情報はGit管理外です。署名なしの実機向け出力は `.build/Xcode/Build/Products/Release-iphoneos/` にあり、そのままではインストールできません。
 
@@ -25,10 +27,11 @@ LinuxではRust、Python 3.10以降（venvを含む）、OpenSSLを用意し、`
 
 | 範囲 | 環境 | 判定 | 実測・制限 |
 | --- | --- | --- | --- |
-| E0 APIとビルド | macOS・Xcode | PASS | 2本のarm64 Releaseを署名なしでビルド。Simulatorでも両アプリを起動 |
+| E0 APIとビルド | macOS・Xcode | PASS | RelayLab、RelayLabE1、RelayProbeのarm64 Releaseを署名なしでビルド。Simulatorでも3本を起動 |
 | E0 権限と配布 | 実機・Apple Developer | BLOCKED | 対象プロファイルなし。App ID、実効権限、審査は未確認 |
 | E1 通信コア | macOS・ループバック | PASS | 5テストと実サービス統合1件。X.509と生公開鍵の両方でTLS内のHTTPS応答を照合。WSSは試験先単体で2往復 |
 | E1 Apple明示指定 | iOS 27.0 Simulator | PASS | アプリ内のNWConnectionと試験用TCP応答でCONNECT 200と識別値一致、URLSessionの別ポートで403。旧証明書を拒否 |
+| E1 Personal Team用ターゲット | iOS 27.0 Simulator | PASS | 5件。MacのHTTPS応答、CONNECT 200、双方向の転送量、証明書とホスト名の検証を含む。実機署名は未確認 |
 | E2 設定操作 | Simulator・モック | PASS | 1ホスト限定、再起動、読込失敗と再試行、無効化、削除。本体テストはE1と合わせて6件 |
 | E3 試行制御 | Simulator | PASS | クライアント2テスト。識別値、予定時刻、前面復帰、重複防止、中止を確認 |
 | E1〜E3 通信と背景実行 | 実機 | NOT RUN | AppleからMacへのHTTPS、OS保存、他アプリへの適用、30分の継続・アイドル、復旧は未判定 |

@@ -1,5 +1,7 @@
 # iPhoneでの初回実験
 
+**Personal TeamでE1を試す場合は、[E1専用の手順](personal-team.md)を使ってください。** 以下は、Network Extensionsのrelay権限を使う通常版のRelayLabと、比較用のRelayProbeの手順です。
+
 ## 1　署名とインストール
 
 1. [Macでのビルド](../README.md)を行い、リポジトリ直下に `Local.xcconfig` を作ります。次の2行の値を自分のTeam IDと一意の接頭辞に置き換えてください。Gitには入りません。
